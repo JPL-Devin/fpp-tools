@@ -13,6 +13,7 @@ import * as fs from "fs";
 import { SGraph } from "sprotty-protocol";
 import { DiagramType } from "../../src/diagram/layout-config";
 import { renderDocument } from "./document";
+import { renderViewer } from "./viewer";
 import { findFppDiagram, lowerToSGraph } from "./fpp-source";
 import { graphToSvg } from "./pipeline";
 import { Theme } from "./svg";
@@ -30,6 +31,7 @@ interface CliArgs {
     hideSpecialPorts: boolean;
     hidePatternConnections: boolean;
     document?: string;
+    viewer?: string;
     theme: Theme;
     files: string[];
 }
@@ -60,6 +62,10 @@ options:
   --document <dir>       topology only: write the collapsed diagram of --name and
                          of every topology it imports, a Markdown fragment
                          (<name>.md) and an interactive page (<name>.html)
+  --viewer <dir>         topology only: write a stand-alone interactive viewer
+                         (open <dir>/index.html in a browser) for --name, every
+                         topology it imports and every component they
+                         instantiate; the other options set its initial state
   --theme <dark|light>   color palette [dark]
   -h, --help             show this help
 
@@ -101,6 +107,7 @@ function parseArgs(argv: string[]): CliArgs {
             case "--hide-special-ports": args.hideSpecialPorts = true; break;
             case "--hide-pattern-connections": args.hidePatternConnections = true; break;
             case "--document": args.document = next(); break;
+            case "--viewer": args.viewer = next(); break;
             case "--theme": {
                 const t = next();
                 if (t !== "dark" && t !== "light") throw new Error(`unknown theme '${t}'`);
@@ -118,6 +125,31 @@ function parseArgs(argv: string[]): CliArgs {
 
 export async function run(argv: string[]): Promise<void> {
     const args = parseArgs(argv);
+    if (args.viewer) {
+        if (args.kind !== DiagramType.topology) throw new Error("--viewer requires --kind topology");
+        if (args.json) throw new Error("--viewer cannot be combined with --json");
+        if (args.output) throw new Error("--viewer cannot be combined with --output");
+        if (args.document) throw new Error("--viewer cannot be combined with --document");
+        if (!args.name) throw new Error("--name is required");
+        if (args.files.length === 0) throw new Error("at least one .fpp file is required");
+        const written = await renderViewer(args.files, {
+            fppDiagram: findFppDiagram(args.fppDiagram),
+            name: args.name,
+            outDir: args.viewer,
+            commandLine: ["fpp-diagram-render", ...argv],
+            defaults: {
+                collapsed: args.collapsed,
+                hideUnusedPorts: args.hideUnusedPorts,
+                bundleEdges: args.bundleEdges,
+                hidePatternConnections: args.hidePatternConnections,
+                compactPorts: args.compactPorts,
+                hideSpecialPorts: args.hideSpecialPorts,
+                theme: args.theme,
+            },
+        });
+        for (const file of written) console.log(file);
+        return;
+    }
     if (args.document) {
         if (args.kind !== DiagramType.topology) throw new Error("--document requires --kind topology");
         if (args.json) throw new Error("--document cannot be combined with --json");

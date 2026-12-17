@@ -8,6 +8,18 @@
 'use-strict';
 
 const path = require("path");
+const { execSync } = require("child_process");
+const webpack = require("webpack");
+
+/** The commit the bundles are built from, recorded in the folders the viewer mode writes. */
+function fppToolsCommit() {
+    try {
+        const git = cmd => execSync(`git ${cmd}`, { cwd: __dirname, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+        return git("rev-parse HEAD") + (git("status --porcelain") === "" ? "" : " (with local changes)");
+    } catch {
+        return "unknown";
+    }
+}
 
 /**@type {import('webpack').Configuration}*/
 const commonConfig = {
@@ -107,7 +119,8 @@ const renderCliConfig = {
         devtoolModuleFilenameTemplate: "../[resource-path]",
     },
     plugins: [
-        new (require('webpack').BannerPlugin)({ banner: '#!/usr/bin/env node', raw: true }),
+        new webpack.BannerPlugin({ banner: '#!/usr/bin/env node', raw: true }),
+        new webpack.DefinePlugin({ __FPP_TOOLS_COMMIT__: JSON.stringify(fppToolsCommit()) }),
     ],
     resolve: {
         extensions: ['.ts', '.js'],
@@ -119,6 +132,50 @@ const renderCliConfig = {
                 exclude: /node_modules/,
                 use: [{ loader: 'ts-loader', options: { configFile: path.resolve(__dirname, 'cli/tsconfig.json') } }],
             },
+            // The viewer's page and stylesheet are written out by `--viewer`.
+            {
+                test: /viewer[\\/][^\\/]+\.(html|css)$/,
+                type: 'asset/source',
+            },
+        ],
+    },
+};
+
+/**
+ * The page script of the stand-alone viewer (`fpp-diagram-render --viewer`):
+ * the webview's sprotty container and the extension's ELK layout in one file
+ * that a browser loads from `file://`. Always minified and without a devtool,
+ * so the copy `--viewer` puts in a delivery folder has no `eval` in either mode.
+ */
+/**@type {import('webpack').Configuration}*/
+const viewerConfig = {
+    target: 'web',
+    entry: './viewer/src/main.ts',
+    output: {
+        path: path.resolve(__dirname, 'dist'),
+        filename: 'fpp-diagram-viewer.js',
+        // Without this webpack's runtime finds the global object with `new Function`.
+        environment: { globalThis: true },
+    },
+    devtool: false,
+    optimization: { minimize: true, splitChunks: false },
+    performance: { hints: false },
+    resolve: {
+        extensions: ['.ts', '.js', '.tsx'],
+        // elkjs loads `web-worker` only when asked for a worker under node.
+        fallback: { 'web-worker': false },
+    },
+    module: {
+        rules: [
+            {
+                test: /\.tsx?$/,
+                exclude: /node_modules/,
+                use: [{ loader: 'ts-loader', options: { configFile: path.resolve(__dirname, 'viewer/tsconfig.json') } }],
+            },
+            {
+                test: /\.css$/i,
+                use: ["style-loader", "css-loader"],
+            },
         ],
     },
 };
@@ -127,5 +184,6 @@ module.exports = [
     extensionConfig,
     diagramWebviewConfig,
     stateMachineWebviewConfig,
-    renderCliConfig
+    renderCliConfig,
+    viewerConfig
 ];

@@ -1,0 +1,121 @@
+/* Page chrome of the stand-alone FPP diagram viewer. The diagram itself is
+   styled by the extension's webview/css/diagram.css (bundled in the script);
+   the theme blocks appended below give its VS Code variables fixed values. */
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    background: var(--viewer-background);
+    color: var(--vscode-foreground);
+}
+
+#bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--viewer-border);
+}
+
+#trail {
+    font-weight: bold;
+}
+
+#trail a {
+    color: var(--viewer-link);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.options label {
+    margin-right: 10px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.options input {
+    margin: 0 4px 0 0;
+    vertical-align: middle;
+}
+
+.buttons {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+button, select {
+    font: inherit;
+    color: inherit;
+    background: var(--viewer-control);
+    border: 1px solid var(--viewer-border);
+    border-radius: 3px;
+    padding: 2px 8px;
+    cursor: pointer;
+}
+
+select {
+    max-width: 260px;
+}
+
+main {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+}
+
+.sprotty {
+    display: flex;
+    height: 100%;
+}
+
+.sprotty svg {
+    width: 100%;
+    flex: 1;
+    border: none;
+}
+
+/* A double click opens a diagram; it should not select label text. */
+.sprotty svg text {
+    user-select: none;
+}
+
+.sprotty-hidden {
+    height: 0px !important;
+}
+
+.sprotty-edge.selected path {
+    stroke-width: 3px;
+}
+
+#info {
+    min-height: 20px;
+    max-height: 30%;
+    overflow: auto;
+    padding: 6px 10px;
+    border-top: 1px solid var(--viewer-border);
+    white-space: pre-wrap;
+}
+
+#info b {
+    margin-right: 8px;
+}
+
+#info button {
+    margin-left: 8px;
+}
+
+#info .hint {
+    opacity: 0.7;
+}
+
+#info .error {
+    color: #d32f2f;
+}

@@ -15,7 +15,7 @@ import { FONT_FAMILY, FONT_SIZE_PX, textBaseline } from "./text-metrics";
 
 export type Theme = "dark" | "light";
 
-interface Palette {
+export interface Palette {
     background: string;
     nodeFill: string;
     nodeText: string;
@@ -26,7 +26,7 @@ interface Palette {
     boundaryOutput: string;
 }
 
-const PALETTES: Record<Theme, Palette> = {
+export const PALETTES: Record<Theme, Palette> = {
     // VS Code "Dark Modern" defaults for the variables diagram.css uses.
     dark: {
         background: "#1f1f1f", nodeFill: "#0078d4", nodeText: "#ffffff", topologyFill: "#3a3d41",
