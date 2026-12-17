@@ -11,7 +11,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { spawnSync } from "child_process";
+import { execFile, spawnSync } from "child_process";
 import { SGraph } from "sprotty-protocol";
 
 const INCLUDE_RE = /^(\s*)include\s+"([^"]+)"\s*$/;
@@ -75,34 +75,63 @@ export interface LowerOptions {
     hidePatternConnections?: boolean;
 }
 
-/** Run `fpp-diagram` on the FPP files and parse its sprotty JSON. */
-export function lowerToSGraph(files: string[], opts: LowerOptions): SGraph {
+function lowerArgs(opts: LowerOptions, unitFile: string): string[] {
+    const args = ["--kind", opts.kind, "--name", opts.name, "--format", "sprotty"];
+    if (opts.hideUnusedPorts) {
+        args.push("--hide-unused-ports");
+    }
+    if (opts.collapsed) {
+        args.push("--view", "collapsed");
+    }
+    if (opts.bundleEdges) {
+        args.push("--bundle-edges");
+    }
+    if (opts.compactPorts) {
+        args.push("--compact-ports");
+    }
+    if (opts.hideSpecialPorts) {
+        args.push("--hide-special-ports");
+    }
+    if (opts.hidePatternConnections) {
+        args.push("--hide-pattern-connections");
+    }
+    args.push(unitFile);
+    return args;
+}
+
+/** Write the FPP files as one translation unit to a temporary file; `dispose` removes it. */
+export function writeUnit(files: string[]): { file: string; dispose: () => void } {
     const unit = concatenateSources(files);
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fpp-diagram-render-"));
-    const tmpFile = path.join(tmpDir, "unit.fpp");
+    const file = path.join(tmpDir, "unit.fpp");
+    fs.writeFileSync(file, unit);
+    return { file, dispose: () => fs.rmSync(tmpDir, { recursive: true, force: true }) };
+}
+
+/** Run `fpp-diagram` on a translation unit written by `writeUnit`, without blocking. */
+export function lowerUnit(unitFile: string, opts: LowerOptions): Promise<SGraph> {
+    return new Promise((resolve, reject) => {
+        execFile(opts.fppDiagram, lowerArgs(opts, unitFile), { encoding: "utf8", maxBuffer: 1 << 28 },
+            (error, stdout, stderr) => {
+                if (error) {
+                    reject(new Error(`${opts.fppDiagram} failed for ${opts.kind} ${opts.name}: ` +
+                        `${error.message}\n${stderr}${stdout}`));
+                    return;
+                }
+                try {
+                    resolve(JSON.parse(stdout) as SGraph);
+                } catch (e) {
+                    reject(e);
+                }
+            });
+    });
+}
+
+/** Run `fpp-diagram` on the FPP files and parse its sprotty JSON. */
+export function lowerToSGraph(files: string[], opts: LowerOptions): SGraph {
+    const unit = writeUnit(files);
     try {
-        fs.writeFileSync(tmpFile, unit);
-        const args = ["--kind", opts.kind, "--name", opts.name, "--format", "sprotty"];
-        if (opts.hideUnusedPorts) {
-            args.push("--hide-unused-ports");
-        }
-        if (opts.collapsed) {
-            args.push("--view", "collapsed");
-        }
-        if (opts.bundleEdges) {
-            args.push("--bundle-edges");
-        }
-        if (opts.compactPorts) {
-            args.push("--compact-ports");
-        }
-        if (opts.hideSpecialPorts) {
-            args.push("--hide-special-ports");
-        }
-        if (opts.hidePatternConnections) {
-            args.push("--hide-pattern-connections");
-        }
-        args.push(tmpFile);
-        const result = spawnSync(opts.fppDiagram, args, { encoding: "utf8", maxBuffer: 1 << 28 });
+        const result = spawnSync(opts.fppDiagram, lowerArgs(opts, unit.file), { encoding: "utf8", maxBuffer: 1 << 28 });
         if (result.error) {
             throw new Error(`failed to run ${opts.fppDiagram}: ${result.error.message}`);
         }
@@ -113,6 +142,6 @@ export function lowerToSGraph(files: string[], opts: LowerOptions): SGraph {
         }
         return JSON.parse(result.stdout) as SGraph;
     } finally {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        unit.dispose();
     }
 }

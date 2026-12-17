@@ -608,10 +608,12 @@
         "watch": "webpack --mode development --watch",
         "compile": "tsc -p ./src --noEmit",
         "compile:cli": "tsc -p ./cli --noEmit",
+        "compile:viewer": "tsc -p ./viewer --noEmit",
         "render": "node ./dist/fpp-diagram-render.js",
         "test:smoke": "node ./test/smoke.js",
         "test:render": "node ./test/smoke-render.js",
-        "test": "yarn compile && yarn compile:cli && yarn build && yarn test:smoke && yarn test:render",
+        "test:viewer": "node ./test/smoke-viewer.js",
+        "test": "yarn compile && yarn compile:cli && yarn compile:viewer && yarn build && yarn test:smoke && yarn test:render && yarn test:viewer",
         "vsix": "vsce package"
     },
     "dependencies": {

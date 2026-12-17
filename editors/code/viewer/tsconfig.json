@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react",
+    "rootDir": "..",
+    "outDir": "../out/viewer",
+    "lib": [
+      "ES2022",
+      "dom"
+    ],
+    "declaration": false,
+    "declarationMap": false,
+    "types": [] // As in webview/tsconfig.json: the hoisted @types/node conflicts with the DOM types.
+  },
+  "include": [
+    "src",
+    "../webview/src/di.config.ts",
+    "../webview/src/views.tsx",
+    "../src/diagram/layout.ts",
+    "../src/diagram/layout-config.ts",
+    "../common"
+  ]
+}

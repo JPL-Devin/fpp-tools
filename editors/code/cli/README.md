@@ -16,6 +16,7 @@ VS Code extension's diagram panel:
 ```sh
 cargo build --release -p fpp_diagram --bin fpp-diagram   # repo root
 cd editors/code && yarn install && yarn build            # emits dist/fpp-diagram-render.js
+                                                         # and dist/fpp-diagram-viewer.js (the viewer's page script)
 ```
 
 ## Use
@@ -39,6 +40,10 @@ node dist/fpp-diagram-render.js --kind topology --name Ref.Ref --view collapsed 
 # Everything a design document needs for a topology (see "Design documents")
 node dist/fpp-diagram-render.js --kind topology --name Ref.Ref --document img/ \
     --hide-pattern-connections --theme light <files...>
+
+# A stand-alone interactive viewer: open viewer/index.html in a browser (see "Interactive viewer")
+node dist/fpp-diagram-render.js --kind topology --name Ref.Ref --viewer viewer/ \
+    --view collapsed --hide-unused-ports --theme light <files...>
 
 # PNG, if wanted (any SVG rasterizer works; headless Chrome shown)
 google-chrome --headless=new --screenshot=CommandDispatcher.png --window-size=400,1100 CommandDispatcher.svg
@@ -85,3 +90,49 @@ topology it imports, directly or indirectly:
 Markdown renderers do not run scripts and show an SVG as a static image, so
 the Markdown fragment expands by `<details>` and the click-through lives in the
 HTML page.
+
+## Interactive viewer
+
+`--viewer <dir>` (with `--kind topology`) writes a folder that shows `--name`
+the way the extension's diagram panel does, in a browser, with nothing else
+installed: no VS Code, no node, no server, no network. Open `<dir>/index.html`
+(it works from `file://`); ship the folder as it is.
+
+```sh
+node dist/fpp-diagram-render.js --kind topology --name Ref.Ref --viewer viewer/ \
+    --view collapsed --hide-unused-ports --theme light <files...>
+```
+
+The page runs the webview's sprotty container and views (`webview/src/di.config.ts`,
+`views.tsx`, `diagram.css`) and the extension's ELK layout (`src/diagram/layout.ts`)
+in the browser, on label sizes measured in the page, so the picture is the
+panel's. It holds `--name`, every topology it imports directly or indirectly,
+and every component they instantiate:
+
+- drag pans, the wheel zooms, `-`/`+`/`Fit` zoom and fit to the window;
+- a click selects a node or a connection and names it below the diagram (a bus
+  lists its connections);
+- a double click on an imported topology (collapsed view) or a component
+  instance opens its diagram; the trail at the top and the browser's Back lead
+  back, the list beside the trail jumps to any topology or component;
+- check boxes switch the options of the table above: collapsed or flattened,
+  hide unused ports, bundle wires, hide pattern connections, and for a component
+  compact ports and hide special ports; `Theme` switches light and dark.
+
+`--view`, `--hide-unused-ports`, `--bundle-edges`, `--hide-pattern-connections`,
+`--compact-ports`, `--hide-special-ports` and `--theme` set what the page shows
+when it opens. `-o`, `--json` and `--document` cannot be combined with `--viewer`.
+
+| File | Content |
+| --- | --- |
+| `index.html` | The page. |
+| `viewer.css` | Page layout and the light and dark colors. |
+| `fpp-diagram-viewer.js` | Drawing and layout: sprotty, the extension's views, elkjs. A copy of `dist/fpp-diagram-viewer.js`, which must sit beside `dist/fpp-diagram-render.js` (`yarn build` emits both). About 2 MB, the same for every model; minified, no `eval`. Its third-party license notices are in `fpp-diagram-viewer.js.LICENSE.txt`. |
+| `models.js` | The diagrams as a script (`window.FPP_VIEWER_DATA = ...`), since a page opened from `file://` cannot fetch a JSON file. Each topology is lowered once per combination of the four topology options (16) and each component once per combination of its two (4); identical graphs are stored once. Positions are not stored: the page lays out. |
+| `README.txt` | What the folder is, the fpp-tools commit and the command line that produced it. |
+
+Size: 2 MB plus the models; for F Prime's `Ref.Ref` (8 topologies, 42 components)
+`models.js` is 3.3 MB, 5.1 MB in all, 0.6 MB zipped.
+
+State machines are not in the viewer: the extension draws them with Mermaid,
+which would multiply the size of the page script.
